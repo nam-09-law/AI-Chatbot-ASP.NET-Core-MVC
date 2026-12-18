@@ -1,0 +1,438 @@
+﻿@model AIServices.Models.ChatViewModel
+
+@{
+    ViewData["Title"] = "AI Assistant";
+}
+
+<div class="chat-layout">
+
+    <!-- LEFT SIDEBAR -->
+    <aside class="chat-sidebar">
+
+        <div class="sidebar-header">
+            <h3>
+                <i class="bi bi-robot"></i>
+                AI Assistant
+            </h3>
+        </div>
+
+        <a href="@Url.Action("NewChat", "Chat")" class="new-chat-btn">
+            <i class="bi bi-plus-lg"></i>
+            New Chat
+        </a>
+
+        <!-- CHAT HISTORY -->
+        <div class="history-section">
+
+            <h6>Recent Chats</h6>
+
+            <div class="history-search">
+                <i class="bi bi-search"></i>
+                <input type="text"
+                       id="historySearch"
+                       placeholder="Search chats..." />
+            </div>
+
+            <div class="empty-history" id="historyList">
+
+                @if (Model.Conversations != null && Model.Conversations.Any())
+                {
+                    foreach (var chat in Model.Conversations)
+                    {
+                        <a href="@Url.Action("Index", "Chat", new { id = chat.Id })"
+                           class="history-item @(Model.SelectedConversationId == chat.Id ? "active" : "")"
+                           title="@chat.Title"
+                           data-title="@chat.Title">
+
+                            <i class="bi bi-chat-left-text"></i>
+                            <span>@chat.Title</span>
+
+                        </a>
+                    }
+                }
+                else
+                {
+                    <p class="no-history">No conversations yet.</p>
+                }
+
+            </div>
+
+            <p id="noSearchResults" class="no-history" style="display:none;">
+                No matching chats found.
+            </p>
+
+        </div>
+
+        <div class="sidebar-footer">
+            <p>Powered by OpenAI</p>
+        </div>
+
+    </aside>
+
+    <!-- MAIN CHAT AREA -->
+    <main class="chat-main">
+
+        <header class="chat-header">
+            <h4>AI Assistant</h4>
+
+            <span class="status-text">
+                <span class="status-dot"></span>
+                Online
+            </span>
+        </header>
+
+        <!-- CHAT CONTENT -->
+        <div class="chat-content" id="chatContent">
+
+            @if (Model.Messages == null || !Model.Messages.Any())
+            {
+                <div class="welcome-screen">
+
+                    <div class="welcome-icon">
+                        <i class="bi bi-robot"></i>
+                    </div>
+
+                    <h2>How can I help you today?</h2>
+
+                    <p>
+                        Ask anything about programming, technology,
+                        interviews, writing, or development.
+                    </p>
+
+                    <div class="topics-section">
+
+                        <button type="button"
+                                class="topic-btn"
+                                onclick="setQuestion('Explain C# in simple words')">
+                            C# Programming
+                        </button>
+
+                        <button type="button"
+                                class="topic-btn"
+                                onclick="setQuestion('Explain OOP concepts with examples')">
+                            OOP Concepts
+                        </button>
+
+                        <button type="button"
+                                class="topic-btn"
+                                onclick="setQuestion('Explain ASP.NET Core MVC architecture')">
+                            ASP.NET Core MVC
+                        </button>
+
+                        <button type="button"
+                                class="topic-btn"
+                                onclick="setQuestion('Explain Web API')">
+                            Web API
+                        </button>
+
+                        <button type="button"
+                                class="topic-btn"
+                                onclick="setQuestion('Write a professional email')">
+                            Write an Email
+                        </button>
+
+                        <button type="button"
+                                class="topic-btn"
+                                onclick="setQuestion('Create a flowchart for student registration')">
+                            Create a Diagram
+                        </button>
+
+                    </div>
+                </div>
+            }
+            else
+            {
+                foreach (var message in Model.Messages)
+                {
+                    if (message.Role == "user")
+                    {
+                        <div class="message user-message">
+
+                            <div class="message-avatar">
+                                <i class="bi bi-person"></i>
+                            </div>
+
+                            <div class="message-content">
+                                <strong>You</strong>
+                                <p class="user-message-text">@message.Content</p>
+                            </div>
+
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="message ai-message"
+                             data-raw="@message.Content">
+
+                            <div class="message-avatar">
+                                <i class="bi bi-robot"></i>
+                            </div>
+
+                            <div class="message-content">
+
+                                <div class="ai-message-heading">
+                                    <strong>AI Assistant</strong>
+
+                                    <button type="button"
+                                            class="copy-btn"
+                                            title="Copy response"
+                                            onclick="copyResponse(this)">
+                                        <i class="bi bi-copy"></i>
+                                        <span>Copy</span>
+                                    </button>
+                                </div>
+
+                                <!-- Razor encodes this content.
+                                     JavaScript reads it as text and sanitizes
+                                     the rendered Markdown. -->
+                                <div class="response-content markdown-response">@message.Content</div>
+
+                            </div>
+                        </div>
+                    }
+                }
+            }
+
+            @if (!string.IsNullOrWhiteSpace(Model.Error))
+            {
+                <div class="error-card">
+                    <i class="bi bi-exclamation-circle"></i>
+                    @Model.Error
+                </div>
+            }
+
+        </div>
+
+        <!-- CHAT INPUT -->
+        <div class="chat-input-section">
+
+            <form action="@Url.Action("Index", "Chat")"
+                  method="post"
+                  class="chat-input-form"
+                  id="chatForm">
+
+                @Html.AntiForgeryToken()
+
+                <input type="hidden"
+                       name="conversationId"
+                       value="@Model.SelectedConversationId" />
+
+                <textarea id="questionInput"
+                          name="question"
+                          placeholder="Ask anything..."
+                          rows="1"
+                          autocomplete="off"
+                          required></textarea>
+
+                <button type="submit"
+                        class="send-btn"
+                        id="sendBtn"
+                        title="Send message">
+
+                    <i class="bi bi-send-fill" id="sendIcon"></i>
+
+                    <span class="loading-spinner"
+                          id="loadingSpinner"></span>
+
+                </button>
+
+            </form>
+
+            <div class="generating-message"
+                 id="generatingMessage"
+                 style="display:none;">
+
+                <span class="typing-dots">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </span>
+
+                AI Assistant is generating your answer...
+
+            </div>
+
+            <p class="input-footer">
+                Enter to send · Shift + Enter for a new line
+                <br />
+                AI can make mistakes. Verify important information.
+            </p>
+
+        </div>
+
+    </main>
+
+</div>
+
+@section Scripts {
+
+    <script>
+
+        // Fill input from topic buttons
+        function setQuestion(question) {
+
+            const input = document.getElementById("questionInput");
+
+            if (input) {
+                input.value = question;
+                input.focus();
+                autoResizeInput();
+            }
+        }
+
+        // Automatically increase textarea height
+        function autoResizeInput() {
+
+            const input = document.getElementById("questionInput");
+
+            if (!input) return;
+
+            input.style.height = "auto";
+
+            input.style.height =
+                Math.min(input.scrollHeight, 180) + "px";
+        }
+
+        // Convert AI response Markdown into safe HTML
+        function renderMarkdown() {
+
+            document.querySelectorAll(".markdown-response").forEach(element => {
+
+                const markdownText = element.textContent;
+
+                if (typeof marked === "undefined" ||
+                    typeof DOMPurify === "undefined") {
+                    return;
+                }
+
+                const html = marked.parse(markdownText);
+
+                element.innerHTML = DOMPurify.sanitize(html);
+
+                // Highlight programming code
+                if (typeof hljs !== "undefined") {
+
+                    element.querySelectorAll("pre code").forEach(block => {
+                        hljs.highlightElement(block);
+                    });
+                }
+            });
+        }
+
+        // Copy AI response
+        async function copyResponse(button) {
+
+            const message = button.closest(".ai-message");
+
+            if (!message) return;
+
+            const text = message.dataset.raw || "";
+
+            try {
+
+                await navigator.clipboard.writeText(text);
+
+                const originalHTML = button.innerHTML;
+
+                button.innerHTML =
+                    '<i class="bi bi-check2"></i><span>Copied</span>';
+
+                setTimeout(() => {
+                    button.innerHTML = originalHTML;
+                }, 1500);
+
+            }
+            catch (error) {
+
+                console.error("Copy failed:", error);
+                alert("Unable to copy response.");
+
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+
+            const chatForm = document.getElementById("chatForm");
+            const sendButton = document.getElementById("sendBtn");
+            const questionInput = document.getElementById("questionInput");
+            const sendIcon = document.getElementById("sendIcon");
+            const loadingSpinner = document.getElementById("loadingSpinner");
+            const generatingMessage = document.getElementById("generatingMessage");
+
+            // Render Markdown and code highlighting
+            renderMarkdown();
+
+            // Textarea resizing
+            questionInput.addEventListener("input", autoResizeInput);
+
+            // Enter sends, Shift + Enter creates a new line
+            questionInput.addEventListener("keydown", function (event) {
+
+                if (event.key === "Enter" && !event.shiftKey) {
+
+                    event.preventDefault();
+
+                    if (questionInput.value.trim() !== "") {
+                        chatForm.requestSubmit();
+                    }
+                }
+            });
+
+            // Form submission and loading animation
+            chatForm.addEventListener("submit", function (event) {
+
+                if (!questionInput.value.trim()) {
+                    event.preventDefault();
+                    return;
+                }
+
+                sendButton.disabled = true;
+                questionInput.readOnly = true;
+
+                sendIcon.style.display = "none";
+                loadingSpinner.style.display = "inline-block";
+
+                generatingMessage.style.display = "flex";
+
+            });
+
+            // Search chat history
+            const historySearch = document.getElementById("historySearch");
+            const historyItems = document.querySelectorAll(".history-item");
+            const noSearchResults = document.getElementById("noSearchResults");
+
+            historySearch.addEventListener("input", function () {
+
+                const searchText = this.value.toLowerCase().trim();
+
+                let visibleCount = 0;
+
+                historyItems.forEach(item => {
+
+                    const title = item.dataset.title.toLowerCase();
+
+                    const matches = title.includes(searchText);
+
+                    item.style.display = matches ? "flex" : "none";
+
+                    if (matches) visibleCount++;
+                });
+
+                noSearchResults.style.display =
+                    visibleCount === 0 && searchText !== ""
+                        ? "block"
+                        : "none";
+
+            });
+
+            // Scroll to latest message
+            const chatContent = document.getElementById("chatContent");
+
+            if (chatContent) {
+                chatContent.scrollTop = chatContent.scrollHeight;
+            }
+
+        });
+
+    </script>
+}
